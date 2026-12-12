@@ -42,7 +42,8 @@ input,select{width:100%;min-width:0;padding:9px 10px;border:1px solid #cbd5e1;bo
 .sbox.lck{opacity:.6;background:#e2e8f0}
 canvas.pad{width:100%;height:95px;background:#fff;border:1px dashed #94a3b8;border-radius:6px;touch-action:none;display:block}
 .simg{width:100%;height:95px;object-fit:contain;background:#fff;border-radius:6px}
-.mdl{position:fixed;inset:0;background:rgba(15,23,42,.65);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.mdl{position:fixed;inset:0;background:rgba(15,23,42,.65);z-index:50;display:flex;align-items:center;justify-content:center;padding:12px}
+.mbody{background:#fff;border-radius:16px;width:100%;max-width:460px;padding:16px;max-height:82vh;overflow-y:auto;box-shadow:0 10px 25px rgba(0,0,0,.3)}
 .mbody { background: #fff; border-radius: 16px; width: 100%; max-width: 480px; padding: 18px; max-height: 85vh; overflow-y: auto; }
 .ldr{position:fixed;inset:0;background:rgba(15,23,42,.7);color:#fff;z-index:60;display:flex;align-items:center;justify-content:center;font-weight:700}
 .hidden{display:none!important}
@@ -156,21 +157,36 @@ table.a4 th,table.a4 td{border:1px solid #1e293b;padding:7px 6px;text-align:left
     <button id="navProjects" class="nbtn" onclick="swTab('Projects')"><span>🏢</span>Projects</button>
     <button id="navTeam" class="nbtn hidden" onclick="swTab('Team')"><span>👥</span>Manage Team</button>
   </nav>
-  <div id="pMdl" class="mdl hidden" onclick="if(event.target===this)cls('pMdl')">
+    <div id="pMdl" class="mdl hidden" onclick="if(event.target===this)cls('pMdl')">
     <div class="mbody">
-      <div class="row" style="margin-bottom:10px"><h3>Project Details</h3><button onclick="cls('pMdl')" style="border:none;background:none;font-size:18px">✕</button></div>
+      <div class="row" style="margin-bottom:10px"><h3 id="pmTitle">Project Details</h3><button onclick="cls('pMdl')" style="border:none;background:none;font-size:18px;cursor:pointer">✕</button></div>
       <input type="hidden" id="epId" /><input type="hidden" id="epStatus" value="In Progress" />
-      <div class="g2">
-        <div class="fg"><label>Project Name *</label><input id="pName" /></div>
-        <div class="fg"><label>Project Code *</label><input id="pCode" placeholder="GV2" /></div>
+      <div class="fg"><label>Project / Site Name *</label><input id="pName" placeholder="e.g. Green Valley Phase 2" /></div>
+      <div id="hoSiteAdmBox" class="card hidden" style="background:#eff6ff;border:1px solid #bfdbfe;padding:10px;margin-bottom:10px">
+        <div style="font-size:11px;font-weight:800;color:#1e3a8a;margin-bottom:6px">👤 Assign Site Admin (Will setup towers, contractors &amp; team)</div>
+        <div class="g2">
+          <div class="fg"><label>Site Admin Name *</label><input id="saName" placeholder="e.g. Rajesh Patil" /></div>
+          <div class="fg"><label>Site Admin Email *</label><input id="saEmail" type="email" placeholder="rajesh@company.com" /></div>
+        </div>
+        <div class="fg" style="margin-bottom:0">
+          <label>Default Role on Site</label>
+          <select id="saRole">
+            <option value="Admin_Only">Admin Only (Project &amp; Team)</option>
+            <option value="Approved_By">Approved By (Final Sign + Admin)</option>
+            <option value="Verified_By">Verified By (Check + Admin)</option>
+          </select>
+        </div>
       </div>
-      <div class="g2">
-        <div class="fg"><label>Company Name</label><input id="pComp" /></div>
-        <div class="fg"><label>Location</label><input id="pLoc" /></div>
+      <div id="siteDetailsBox">
+        <div class="g2">
+          <div class="fg"><label>Project Code</label><input id="pCode" placeholder="GV2" /></div>
+          <div class="fg"><label>Location</label><input id="pLoc" placeholder="Pune" /></div>
+        </div>
+        <div class="fg"><label>Company / Client Name</label><input id="pComp" /></div>
+        <div class="fg"><label>Towers / Zones (comma separated)</label><input id="pZones" placeholder="Tower 1, Tower 2" /></div>
+        <div class="fg"><label>Contractors (comma separated)</label><input id="pCont" placeholder="AB Engineers, Metro" /></div>
       </div>
-      <div class="fg"><label>Towers / Zones (comma separated) *</label><input id="pZones" placeholder="Tower 1, Tower 2" /></div>
-      <div class="fg"><label>Contractors (comma separated) *</label><input id="pCont" placeholder="AB Engineers, Metro" /></div>
-      <button class="btn" onclick="saveProj()">Save Project</button>
+      <button class="btn" id="btnSaveProj" onclick="saveProj()">Save Project</button>
     </div>
   </div>
 
@@ -195,10 +211,9 @@ table.a4 th,table.a4 td{border:1px solid #1e293b;padding:7px 6px;text-align:left
           </div>
           <div class="fg">
             <label>Admin Level</label>
-            <select id="tmAdm">
-              <option value="No">No (Regular User)</option>
-              <option value="Site_Admin">Site Admin (Site Projects &amp; Team)</option>
-              <option value="Yes">HO Admin (All Company Projects)</option>
+              <select id="tmAdm">
+              <option value="No">User</option>
+              <option value="Site_Admin">Admin</option>
             </select>
           </div>
         </div>
@@ -1478,32 +1493,69 @@ function renderProj() {
 }
 
 function openProj(id = '') {
+  const isHO = uRecs.some(u => String(u.Is_Company_Admin).toLowerCase() === 'yes');
   if (id) {
     const p = DB.projects.find(x => String(x.Project_ID) === String(id));
+    $('pmTitle').innerText = 'Edit Site Details';
     $('epId').value = p.Project_ID; $('epStatus').value = p.Project_Status || 'In Progress';
     $('pName').value = p.Project_Name; $('pCode').value = p.Project_Code || '';
     $('pComp').value = p.Company_Name || ''; $('pLoc').value = p.Location || '';
     $('pZones').value = p.Zones_List || ''; $('pCont').value = p.Contractors_List || '';
+    $('hoSiteAdmBox').classList.add('hidden');
+    $('siteDetailsBox').classList.remove('hidden');
+    $('btnSaveProj').innerText = 'Save Site Details';
   } else {
     $('epId').value = uid(); $('epStatus').value = 'In Progress';
-    ['pName', 'pCode', 'pComp', 'pLoc', 'pZones', 'pCont'].forEach(x => $(x).value = '');
+    ['pName', 'pCode', 'pComp', 'pLoc', 'pZones', 'pCont', 'saName', 'saEmail'].forEach(x => { if ($(x)) $(x).value = ''; });
+    if (isHO) {
+      $('pmTitle').innerText = 'Create Site & Assign Site Admin';
+      $('hoSiteAdmBox').classList.remove('hidden');
+      $('siteDetailsBox').classList.add('hidden');
+      $('btnSaveProj').innerText = 'Create Site & Assign Admin';
+    } else {
+      $('pmTitle').innerText = 'Project Details';
+      $('hoSiteAdmBox').classList.add('hidden');
+      $('siteDetailsBox').classList.remove('hidden');
+      $('btnSaveProj').innerText = 'Save Project';
+    }
   }
   $('pMdl').classList.remove('hidden');
 }
 
 async function saveProj() {
-  if (!$('pName').value.trim()) return alert('Enter Project Name');
+  if (!$('pName').value.trim()) return alert('Enter Project / Site Name');
+  const isHO = uRecs.some(u => String(u.Is_Company_Admin).toLowerCase() === 'yes');
+  const isEdit = DB.projects.some(x => String(x.Project_ID) === String($('epId').value));
+
+  if (isHO && !isEdit) {
+    if (!$('saName').value.trim() || !$('saEmail').value.trim()) {
+      return alert('Enter Site Admin Name & Email so they can log in and set up this site.');
+    }
+  }
+
   const proj = {
-    Project_ID: $('epId').value, Project_Name: $('pName').value.trim(), Project_Code: $('pCode').value.trim(),
-    Company_Name: $('pComp').value.trim(), Location: $('pLoc').value.trim(),
+    Project_ID: $('epId').value, Project_Name: $('pName').value.trim(), Project_Code: $('pCode').value.trim() || 'SITE',
+    Company_Name: $('pComp').value.trim() || $('compTitle').innerText, Location: $('pLoc').value.trim(),
     Zones_List: $('pZones').value.trim(), Contractors_List: $('pCont').value.trim(),
     Project_Status: $('epStatus').value || 'In Progress', Account_Status: 'Active'
   };
-    const isEdit = DB.projects.some(x => String(x.Project_ID) === String(proj.Project_ID));
+
   $('ldr').classList.remove('hidden');
-  await fetch(API, { method: 'POST', body: JSON.stringify({ action: 'saveProject', userEmail: uMail, project: proj }) });
-  const isHO = uRecs.some(u => String(u.Is_Company_Admin).toLowerCase() === 'yes');
-  if (!isHO && !isEdit) {
+  const raw = await fetch(API, { method: 'POST', body: JSON.stringify({ action: 'saveProject', userEmail: uMail, project: proj }) });
+  const res = await raw.json();
+  if (res.status !== 'success') {
+    $('ldr').classList.add('hidden');
+    return alert(res.message || 'Error saving project');
+  }
+
+  if (isHO && !isEdit) {
+    const siteAdm = {
+      User_ID: uid(), Project_ID: proj.Project_ID, User_Name: $('saName').value.trim(),
+      User_Email: $('saEmail').value.trim().toLowerCase(), Role: $('saRole').value,
+      Is_Company_Admin: 'Site_Admin', Assigned_Zones: '', Assigned_Contractors: '', Status: 'Active'
+    };
+    await fetch(API, { method: 'POST', body: JSON.stringify({ action: 'saveMember', userEmail: uMail, member: siteAdm }) });
+  } else if (!isHO && !isEdit) {
     const autoMem = {
       User_ID: uid(), Project_ID: proj.Project_ID, User_Name: uRecs[0].User_Name,
       User_Email: uMail, Role: uRecs[0].Role || 'Admin_Only', Is_Company_Admin: 'Site_Admin',
@@ -1511,6 +1563,7 @@ async function saveProj() {
     };
     await fetch(API, { method: 'POST', body: JSON.stringify({ action: 'saveMember', userEmail: uMail, member: autoMem }) });
   }
+
   cls('pMdl'); await syncData(true);
 }
 
@@ -1542,11 +1595,13 @@ function openTeam(pid) {
   $('cChks').innerHTML = String(p.Contractors_List || '').split(',').map(s => s.trim()).filter(Boolean)
     .map(c => '<label class="pill"><input type="checkbox" value="' + c + '" checked />' + c + '</label>').join('');
   const mems = DB.users.filter(u => String(u.Project_ID) === String(pid));
-    $('memList').innerHTML = mems.map(m =>
+  $('memList').innerHTML = mems.map(m =>
     '<div class="card" style="padding:8px"><div class="row"><b>' + m.User_Name + ' (' + roleLabel(m.Role) + ')</b>' +
-    '<div><button type="button" onclick="resetUserPin(\'' + m.User_Email + '\')" style="font-size:10px;padding:2px 6px;margin-right:4px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:4px;cursor:pointer">🔑 Reset PIN</button>' +
-    '<span class="bdg">' + m.Status + '</span></div></div>' +
-    '<div style="font-size:11px;color:#475569">' + m.User_Email + ' • Admin: ' + (m.Is_Company_Admin || 'No') + ' • Towers: ' + m.Assigned_Zones + '</div></div>'
+    '<div style="display:flex;align-items:center;gap:4px">' +
+    '<button type="button" onclick="resetUserPin(\'' + m.User_Email + '\')" style="font-size:10px;padding:2px 6px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:4px;cursor:pointer">🔑 Reset PIN</button>' +
+    '<button type="button" title="Remove Member" onclick="removeMember(\'' + m.User_ID + '\',\'' + m.User_Name + '\')" style="font-size:10px;padding:2px 6px;background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:4px;cursor:pointer">🗑️</button>' +
+    '</div></div>' +
+    '<div style="font-size:11px;color:#475569;margin-top:3px">' + m.User_Email + ' • Level: ' + (m.Is_Company_Admin === 'Site_Admin' ? 'Admin' : m.Is_Company_Admin === 'Yes' ? 'HO Admin' : 'User') + ' • Towers: ' + (m.Assigned_Zones || 'All') + '</div></div>'
   ).join('');
   $('tMdl').classList.remove('hidden');
 }
@@ -1583,6 +1638,19 @@ async function resetUserPin(targetEmail) {
   await fetch(API, { method: 'POST', body: JSON.stringify({ action: 'resetPin', userEmail: uMail, targetEmail }) });
   await syncData(true);
   alert('PIN reset done for ' + targetEmail);
+}
+async function removeMember(targetUserId, targetName) {
+  if (!confirm('Remove ' + targetName + ' from this project team?')) return;
+  const pid = $('tmProjId').value;
+  $('ldr').classList.remove('hidden');
+  const raw = await fetch(API, { method: 'POST', body: JSON.stringify({ action: 'removeMember', userEmail: uMail, targetUserId }) });
+  const res = await raw.json();
+  if (res.status !== 'success') {
+    $('ldr').classList.add('hidden');
+    return alert(res.message || 'Could not remove member');
+  }
+  await syncData(true, false);
+  openTeam(pid);
 }
 
 </script>
