@@ -376,10 +376,18 @@ async function syncData(showSpin = true, autoOpen = true) {
     const url = API + '?action=getAllData&email=' + encodeURIComponent(uMail);
     const r = await (await fetch(url, { signal: ctrl.signal })).json();
     if (r.status === 'success') {
-      DB = r;
-      localStorage.setItem('jmr_db_cache', JSON.stringify(DB));
-      if (uMail && autoOpen) checkUser(uMail);
-    } else if (r.message) alert(r.message);
+  DB = r;
+  localStorage.setItem('jmr_db_cache', JSON.stringify(DB));
+  if (uMail && autoOpen) checkUser(uMail);
+  $('ldr').classList.add('hidden');
+  return true;
+} else {
+  DB = { projects: [], users: [], itemMaster: [], jmrHeaders: [], jmrItems: [], deductions: [] };
+  localStorage.removeItem('jmr_db_cache');
+  if (r.message) alert(r.message);
+  $('ldr').classList.add('hidden');
+  return false;
+}
   } catch (e) {}
   $('ldr').classList.add('hidden');
 }
@@ -390,8 +398,9 @@ async function doLogin() {
   if (!m) return alert('Enter email');
   uMail = m;
 
-  if (pinMode === 'CHECK') {
-    await syncData(true, false);
+   if (pinMode === 'CHECK') {
+         const ok = await syncData(true, false);
+         if (!ok) return;
     const recs = DB.users.filter(u => String(u.User_Email).trim().toLowerCase() === m && String(u.Status).trim().toLowerCase() === 'active');
     if (!recs.length) return alert('Email not registered or inactive. Contact your Admin.');
     if (m === 'demo@smartjmr.com') {
